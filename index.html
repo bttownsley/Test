@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Hazel's Bird Window — v1.1 winged</title>
+  <style>
+    :root {
+      --bg: #05070b;
+      --panel-bg: #0f172a;
+      --accent: #38bdf8;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --radius: 14px;
+      --font: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro", sans-serif;
+      --stroke-dark: rgba(2,8,23,0.95);
+      --stroke-light: rgba(248,250,252,0.95);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 0; background-color: var(--bg); color: var(--text);
+      font-family: var(--font); display: flex; height: 100vh; overflow: hidden;
+    }
+    #app {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      grid-template-rows: auto 1fr auto;
+      grid-template-areas:
+        "sidebar header"
+        "sidebar canvas"
+        "sidebar footer";
+      gap: 8px; width: 100%; padding: 10px;
+    }
+    header {
+      grid-area: header; display:flex; align-items:center; justify-content:space-between;
+      padding:10px 16px; background-color: var(--panel-bg);
+      border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+      border: 1px solid rgba(148,163,253,0.16);
+    }
+    header h1 { font-size: 20px; font-weight: 700; letter-spacing: .04em; margin: 0; display:flex; flex-direction:column; gap:2px; }
+    header h1 .title-row { display:flex; align-items:center; gap:8px; }
+    header h1 span.logo-dot { width:18px; height:18px; border-radius:6px; background: radial-gradient(circle at 30% 30%, #38bdf8, #1e293b); box-shadow: 0 0 16px rgba(56,189,248,0.9); display:inline-block; }
+    header h1 .subtitle { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.12em; }
+    header .status { font-size:11px; color:var(--muted); text-align:right; }
+    #sidebar {
+      grid-area: sidebar; background-color: var(--panel-bg); border-radius: var(--radius);
+      padding:10px; display:flex; flex-direction:column; gap:10px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5); border: 1px solid rgba(148,163,253,0.16);
+      overflow-y:auto;
+    }
+    .section-title { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.12em; color:var(--muted); margin-bottom:4px; }
+    .slider-group, .toggle-row { margin-bottom: 6px; }
+    .slider-label-row { display:flex; justify-content:space-between; font-size:10px; color:var(--muted); }
+    .slider-label-row span.key { color:var(--text); font-size:11px; font-weight:500; }
+    input[type="range"] { width:100%; -webkit-appearance:none; height:4px; border-radius:999px; background: rgba(148,163,253,0.18); outline:none; margin-top:2px; }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance:none; width:12px; height:12px; border-radius:50%; background:#38bdf8; box-shadow:0 0 8px rgba(56,189,248,0.9); cursor:pointer; }
+    input[type="range"]::-moz-range-thumb { width:12px; height:12px; border-radius:50%; background:#38bdf8; border:none; box-shadow:0 0 8px rgba(56,189,248,0.9); cursor:pointer; }
+    .toggle-row { display:flex; justify-content:space-between; align-items:center; font-size:11px; color:var(--muted); gap:4px; }
+    .toggle-row span.label { color:var(--text); font-size:11px; }
+    .btn-row { display:flex; gap:6px; margin-top:4px; flex-wrap:wrap; }
+    button { border:none; padding:4px 8px; border-radius:999px; font-size:10px; cursor:pointer; background: rgba(56,189,248,0.08); color:#38bdf8; display:inline-flex; align-items:center; gap:4px; transition: all .18s ease; }
+    button.toggle-chip { border-radius:10px; padding:4px 10px; font-size:10px; letter-spacing:.02em; border:1px solid rgba(148,163,253,0.18); }
+    button.toggle-chip.on { background: rgba(56,189,248,0.22); color:#0b1324; border-color: rgba(56,189,248,0.5); }
+    button.secondary { color:#93c5fd; background: rgba(148,163,253,0.05); }
+    #canvas-container { grid-area: canvas; background:#020817; border-radius: var(--radius); box-shadow:0 16px 40px rgba(0,0,0,0.7); overflow:hidden; position:relative; border: 1px solid rgba(15,23,42,0.9); }
+    #playfield { width:100%; height:100%; display:block; }
+    #exitFullscreenBtn { position:absolute; top:8px; left:8px; padding:3px 8px; font-size:9px; border-radius:999px; border:1px solid rgba(56,189,248,0.6); background: rgba(2,8,23,0.82); color:#38bdf8; display:none; z-index:20; align-items:center; gap:4px; }
+    #footer { grid-area: footer; display:flex; justify-content:space-between; padding:4px 8px; font-size:9px; color:var(--muted); align-items:center; }
+    #fileInput { display:none; }
+    input[type="text"].bg-input { width:100%; padding:4px 6px; border-radius:8px; border:1px solid rgba(148,163,253,0.3); background: rgba(15,23,42,0.96); color:var(--text); font-size:9px; outline:none; margin-top:2px; }
+    body.fullscreen-mode { overflow:hidden; }
+    body.fullscreen-mode #app { padding:0; gap:0; }
+    body.fullscreen-mode #sidebar, body.fullscreen-mode header, body.fullscreen-mode #footer { display:none !important; }
+    body.fullscreen-mode #canvas-container { width:100vw; height:100vh; border-radius:0; box-shadow:none; border:none; }
+    body.fullscreen-mode #exitFullscreenBtn { display:inline-flex; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div id="sidebar">
+    <div>
+      <div class="section-title">Session Control</div>
+      <div class="btn-row">
+        <button id="startBtn">Start</button>
+        <button id="stopBtn" class="secondary">Pause</button>
+        <button id="resetBtn" class="secondary">Reset</button>
+        <button id="fullscreenBtn" class="secondary">Fullscreen</button>
+      </div>
+      <div style="font-size:8px;color:var(--muted);margin-top:2px;">
+        Press Space to start/pause. E to mark engagement.
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">Background Image</div>
+      <input id="bgUrlInput" class="bg-input" type="text"
+        placeholder="Paste image URL or leave blank for forest road..." />
+      <div class="btn-row">
+        <button id="applyBgBtn">Apply</button>
+        <button id="clearBgBtn" class="secondary">Clear</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">Rodents</div>
+      <div class="slider-group">
+        <div class="slider-label-row"><span class="key">Spawn Rate</span><span id="rodentSpawnLabel">0.60</span></div>
+        <input type="range" id="rodentSpawn" min="0" max="3" step="0.1" value="0.6">
+      </div>
+      <div class="slider-group">
+        <div class="slider-label-row"><span class="key">Size</span><span id="rodentSizeLabel">1.90</span></div>
+        <input type="range" id="rodentSize" min="0.5" max="3.5" step="0.1" value="1.9">
+      </div>
+      <div class="toggle-row"><span class="label">Rodent Sound</span><input type="checkbox" id="rodentSound" checked></div>
+      <div class="toggle-row"><span class="label">Rodent Dark Theme</span><input type="checkbox" id="rodentDark" checked></div>
+    </div>
+
+    <div>
+      <div class="section-title">Birds</div>
+      <div class="slider-group">
+        <div class="slider-label-row"><span class="key">Spawn Rate</span><span id="birdSpawnLabel">0.50</span></div>
+        <input type="range" id="birdSpawn" min="0" max="3" step="0.1" value="0.5">
+      </div>
+      <div class="slider-group">
+        <div class="slider-label-row"><span class="key">Size</span><span id="birdSizeLabel">2.40</span></div>
+        <input type="range" id="birdSize" min="0.5" max="4.0" step="0.1" value="2.4">
+      </div>
+      <div class="toggle-row"><span class="label">Bird Sound</span><input type="checkbox" id="birdSound" checked></div>
+      <div class="toggle-row"><span class="label">Bird Dark Theme</span><input type="checkbox" id="birdDark"></div>
+    </div>
+
+    <div>
+      <div class="section-title">Bird Types (spawnable)</div>
+      <div id="birdTypeChips" class="btn-row"></div>
+    </div>
+
+    <div>
+      <div class="section-title">Cats</div>
+      <div class="slider-group">
+        <div class="slider-label-row"><span class="key">Spawn Rate</span><span id="catSpawnLabel">0.50</span></div>
+        <input type="range" id="catSpawn" min="0" max="3" step="0.1" value="0.5">
+      </div>
+      <div class="slider-group">
+        <div class="slider-label-row"><span class="key">Size</span><span id="catSizeLabel">3.00</span></div>
+        <input type="range" id="catSize" min="0.5" max="5.0" step="0.1" value="3.0">
+      </div>
+      <div class="toggle-row"><span class="label">Cat Meow/Purr Sound</span><input type="checkbox" id="catSound" checked></div>
+      <div class="toggle-row"><span class="label">Cat Purr Bed</span><input type="checkbox" id="purrEnabled"></div>
+      <div class="toggle-row"><span class="label">Cat Dark Lines</span><input type="checkbox" id="catDark" checked></div>
+    </div>
+
+    <div>
+      <div class="section-title">Global Behavior</div>
+      <div class="slider-group"><div class="slider-label-row"><span class="key">Motion Intensity</span><span id="intensityLabel">1.60</span></div>
+        <input type="range" id="intensity" min="0.4" max="2.0" step="0.1" value="1.6"></div>
+      <div class="slider-group"><div class="slider-label-row"><span class="key">Unpredictability</span><span id="chaosLabel">0.90</span></div>
+        <input type="range" id="chaos" min="0" max="1" step="0.05" value="0.9"></div>
+      <div class="slider-group"><div class="slider-label-row"><span class="key">Master Volume</span><span id="volumeLabel">0.40</span></div>
+        <input type="range" id="volume" min="0" max="1" step="0.05" value="0.4"></div>
+    </div>
+
+    <div>
+      <div class="section-title">Settings JSON</div>
+      <div class="btn-row">
+        <button id="saveBtn">Save Settings</button>
+        <button id="loadBtn" class="secondary">Load Settings</button>
+      </div>
+      <input type="file" id="fileInput" accept="application/json">
+    </div>
+
+    <div style="font-size:9px;color:var(--muted);margin-top:auto;opacity:0.9;">
+      Hazel's Bird Window · v1.1 — prominent wings & non-overlapping cat faces.
+    </div>
+  </div>
+
+  <header>
+    <h1>
+      <div class="title-row"><span class="logo-dot"></span><span>Hazel's Bird Window</span></div>
+      <div class="subtitle">Interactive Prey & Friend Simulator</div>
+    </h1>
+    <div class="status" id="statusText">Background on · press Start or Space</div>
+  </header>
+
+  <div id="canvas-container">
+    <button id="exitFullscreenBtn"><span>⟲</span> UI</button>
+    <canvas id="playfield"></canvas>
+  </div>
+
+  <div id="footer">
+    <div>All local. Tunable birds, rodents & big cat faces for feline viewing.</div>
+    <div id="engagement-indicator"><span></span><span></span><span></span> Engagement ready</div>
+  </div>
+</div>
+
+<script>
+// ---------- Species Registry (shapes distinct) ----------
+const BIRD_SPECIES = [
+  { id:"songbird", label:"Songbirds", enabled:true, weight:1.0,
+    altitude:[0.18,0.55], speed:[120,180], arcAmp:[14,32], flapHz:[11,18],
+    call:{f1:[3000,4200], f2:[5200,7000], trillHz:[12,18]},
+    palette:{ light:"#3dd2ff", dark:"#1d4ed8", beak:"#fef3c7", wing:"#93c5fd" },
+    wingShape:"pointed", tail:"forked", outline:true },
+  { id:"dove", label:"Doves", enabled:true, weight:0.7,
+    altitude:[0.20,0.45], speed:[100,140], arcAmp:[6,12], flapHz:[6,8],
+    call:{f1:[500,700], f2:[0,0], trillHz:[3,4]},
+    palette:{ light:"#cbd5e1", dark:"#64748b", beak:"#111827", wing:"#94a3b8" },
+    wingShape:"rounded", tail:"fan", outline:true },
+  { id:"raptor", label:"Raptors", enabled:true, weight:0.6,
+    altitude:[0.10,0.35], speed:[110,160], arcAmp:[26,46], flapHz:[4,6], glideDive:true,
+    call:{f1:[1800,2400], f2:[2600,3400], trillHz:[6,8]},
+    palette:{ light:"#fb923c", dark:"#ea580c", beak:"#111827", wing:"#fdba74", primaryTips:"#111827" },
+    wingShape:"fingered", tail:"wedge", outline:true },
+  { id:"ground", label:"Grounders", enabled:false, weight:0.8,
+    altitude:[0.80,0.92], speed:[90,130], arcAmp:[4,10], flapHz:[8,10], hop:true,
+    call:{f1:[1600,2200], f2:[3200,4200], trillHz:[8,10]},
+    palette:{ light:"#22d3ee", dark:"#06b6d4", beak:"#0f172a", wing:"#67e8f9" },
+    wingShape:"stubby", tail:"short", outline:true },
+  { id:"exotic", label:"Exotics", enabled:true, weight:0.9,
+    altitude:[0.15,0.5], speed:[100,150], arcAmp:[18,28], flapHz:[7,10],
+    call:{f1:[1800,2600], f2:[3000,5200], trillHz:[5,9], squawk:true},
+    palette:{ light:"#a78bfa", dark:"#7c3aed", beak:"#0f172a", wing:"#c4b5fd", eye:"#fef3c7" },
+    wingShape:"broad", tail:"square", outline:true },
+  { id:"fledgling", label:"Fledglings", enabled:true, weight:1.1,
+    altitude:[0.25,0.6], speed:[80,120], arcAmp:[22,40], flapHz:[16,22], erratic:true,
+    call:{f1:[2600,3600], f2:[5600,7600], trillHz:[14,20]},
+    palette:{ light:"#f472b6", dark:"#be185d", beak:"#0f172a", wing:"#f9a8d4" },
+    wingShape:"tiny", tail:"short", outline:true },
+];
+
+// ---------- Settings ----------
+const settings = {
+  behavior:{ intensity:1.6, chaos:0.9, globalSpawnBase:0.8 },
+  sound:{ volume:0.4 },
+  spawnRates:{ rodent:0.6, bird:0.5, cat:0.5 },
+  sizeScales:{ rodent:1.9, bird:2.4, cat:3.0 },
+  soundEnabled:{ rodent:true, bird:true, cat:true },
+  visuals:{ rodentDark:true, birdDark:false, catDark:true },
+  soundProfiles:{ rodent:1, bird:2, cat:1 },
+  purrEnabled:false,
+  birdsEnabled:Object.fromEntries(BIRD_SPECIES.map(s => [s.id, s.enabled])),
+};
+
+// ---------- Canvas & Background ----------
+const canvas = document.getElementById('playfield');
+const ctx = canvas.getContext('2d');
+let bgImage = null, bgEnabled = true;
+const defaultBgUrl = "https://4kwallpapers.com/images/wallpapers/woodland-forest-trees-dirt-road-fallen-leaves-greenery-5808x3877-3518.jpg";
+function resizeCanvas(){ canvas.width = canvas.clientWidth; canvas.height = canvas.clientHeight; }
+window.addEventListener('resize', ()=>{ resizeCanvas(); draw(); });
+resizeCanvas();
+function setStatus(text){ document.getElementById("statusText").textContent = text; }
+function setBackground(url){
+  const img = new Image();
+  img.onload = ()=>{ bgImage = img; bgEnabled = true; setStatus("Background applied"); draw(); };
+  img.onerror = ()=>{ bgImage = null; bgEnabled = false; setStatus("Background failed to load; using solid backdrop"); draw(); };
+  img.src = url;
+}
+setBackground(defaultBgUrl);
+
+// ---------- Audio (minimal placeholders) ----------
+let audioCtx = null;
+function getAudioCtx(){ if(!audioCtx){ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); } return audioCtx; }
+function baseVolume(scale=1){ return settings.sound.volume * scale; }
+function rand(a,b){ return Math.random()*(b-a)+a; }
+function makeEnvOsc({ type, fStart, fEnd, duration, gainMax, vibratoHz=0, vibratoDepth=0 }){
+  const ctxA = getAudioCtx(); const now = ctxA.currentTime;
+  const osc = ctxA.createOscillator(); const gain = ctxA.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(fStart, now);
+  if (fEnd && fEnd !== fStart) osc.frequency.linearRampToValueAtTime(fEnd, now + duration);
+  if (vibratoHz>0 && vibratoDepth!==0){
+    const vOsc = ctxA.createOscillator(), vGain = ctxA.createGain();
+    vOsc.frequency.value = vibratoHz; vGain.gain.value = vibratoDepth; vOsc.connect(vGain); vGain.connect(osc.frequency);
+    vOsc.start(now); vOsc.stop(now+duration);
+  }
+  gain.gain.setValueAtTime(0.00008, now);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.00008,gainMax), now + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.00008, now + duration);
+  osc.connect(gain); gain.connect(ctxA.destination);
+  osc.start(now); osc.stop(now+duration);
+}
+function playBirdProfileCall(profile){
+  if (!settings.soundEnabled.bird) return;
+  const v = baseVolume(0.32); if (v<=0) return;
+  const { f1, f2, trillHz, squawk } = profile.call;
+  if (squawk){ makeEnvOsc({ type:"sawtooth", fStart: rand(1200,1800), fEnd: rand(900,1400), duration: 0.09, gainMax: v*0.9, vibratoHz: rand(3,6), vibratoDepth: rand(30,60)}); }
+  else { makeEnvOsc({ type:"sine", fStart: rand(f1[0], f1[1]), fEnd: rand(f2[0], f2[1]), duration: 0.07, gainMax: v, vibratoHz: rand(trillHz[0], trillHz[1]), vibratoDepth: rand(40,80)}); }
+}
+function playCatMeow(){ if (!settings.soundEnabled.cat) return; makeEnvOsc({type:"sawtooth", fStart:520, fEnd:380, duration:0.45, gainMax:baseVolume(0.32), vibratoHz:6, vibratoDepth:18}); }
+function playPurrSegment(){ if (!settings.purrEnabled || !settings.soundEnabled.cat) return; makeEnvOsc({type:"sine", fStart:190, fEnd:190, duration:0.9, gainMax:baseVolume(0.22), vibratoHz:26, vibratoDepth:0.35}); }
+
+// ---------- Entities ----------
+class Entity{ constructor(type){ this.type = type; this.dead=false; } update(dt){} draw(ctx){} }
+
+class Rodent extends Entity {
+  constructor(){
+    super("rodent");
+    const w = canvas.width, h=canvas.height;
+    this.yBase = rand(h*0.7, h*0.9); this.y=this.yBase;
+    this.x = Math.random()<0.5 ? -40 : w+40; this.direction = this.x<0?1:-1;
+    this.baseSpeed = rand(90,160); this.speed=this.baseSpeed;
+    this.size=rand(7,12); this.zigzagAmp=settings.behavior.chaos*rand(4,16);
+    this.phase=Math.random()*Math.PI*2; this.pauseTimer=0; this.life=0; this.maxLife=rand(4,9);
+    this.rattleCooldown = rand(0.2,1.0);
+  }
+  update(dt){
+    const intensity=settings.behavior.intensity, chaos=settings.behavior.chaos;
+    this.life += dt; if (this.life>this.maxLife) this.dead=true;
+    if (this.pauseTimer>0){ this.pauseTimer-=dt; if (this.pauseTimer<=0){ this.speed=this.baseSpeed*rand(1.1,1.6);}}
+    else if (Math.random()<0.015*(0.4+chaos)){ this.pauseTimer=rand(0.05,0.22); this.speed=this.baseSpeed*0.25; }
+    if (this.pauseTimer<=0){ this.phase+=dt*7*(0.4+chaos); const wobble=Math.sin(this.phase)*this.zigzagAmp; this.x+=this.direction*this.speed*intensity*dt; this.y=this.yBase+wobble; }
+    if (this.rattleCooldown<=0 && Math.random()<0.35){ playPurrSegment(); this.rattleCooldown=rand(0.25,1.0); } else this.rattleCooldown -= dt;
+    if (this.x<-80 || this.x>canvas.width+80) this.dead=true;
+  }
+  draw(ctx){
+    const scale=settings.sizeScales.rodent, dark=settings.visuals.rodentDark, bodySize=this.size*scale;
+    ctx.save(); ctx.translate(this.x,this.y); ctx.scale(this.direction,1);
+    const fillMain=dark?"#111827":"#e5e7eb", earFill=dark?"#374151":"#bfdbfe", tailColor=dark?"rgba(75,85,99,0.9)":"rgba(148,163,253,0.9)", eyeColor=dark?"#f9fafb":"#0f172a";
+    ctx.fillStyle=fillMain; ctx.strokeStyle=dark? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.12)"; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.ellipse(0,0,bodySize,bodySize*0.6,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(bodySize*0.9,-bodySize*0.1,bodySize*0.4,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-bodySize, bodySize*0.1); ctx.quadraticCurveTo(-bodySize*2.2,-bodySize*0.6,-bodySize*3.1,0); ctx.strokeStyle=tailColor; ctx.stroke();
+    ctx.beginPath(); ctx.arc(bodySize*0.7,-bodySize*0.5,bodySize*0.22,0,Math.PI*2); ctx.fillStyle=earFill; ctx.fill();
+    ctx.beginPath(); ctx.arc(bodySize*1.05,-bodySize*0.05,bodySize*0.09,0,Math.PI*2); ctx.fillStyle=eyeColor; ctx.fill();
+    ctx.restore();
+  }
+}
+
+class Bird extends Entity {
+  constructor(profile){
+    super("bird");
+    this.profile = profile;
+    const w = canvas.width, h = canvas.height;
+    this.x = Math.random()<0.5 ? -50 : w+50; this.direction = this.x<0?1:-1;
+    const ay = rand(profile.altitude[0], profile.altitude[1]);
+    this.altitude = h * ay; this.y=this.altitude;
+    this.speed = rand(profile.speed[0], profile.speed[1]);
+    this.arcAmp = rand(profile.arcAmp[0], profile.arcAmp[1]);
+    this.flapHz = rand(profile.flapHz[0], profile.flapHz[1]);
+    this.t=0; this.size=rand(9,15); this.maxLife=rand(3.5,7.5); this.life=0;
+    if (Math.random() < 0.4*profile.weight) playBirdProfileCall(profile);
+    this.glidePhase = 0;
+  }
+  update(dt){
+    const intensity=settings.behavior.intensity, chaos=settings.behavior.chaos;
+    this.life += dt; if (this.life>this.maxLife) this.dead=true;
+    this.t += dt*(1+chaos*0.6); this.x += this.direction * this.speed * intensity * dt;
+    let wave = Math.sin(this.t * 5.5);
+    if (this.profile.erratic && Math.random() < 0.03*settings.behavior.chaos) wave *= rand(1.2,1.8);
+    if (this.profile.glideDive){
+      this.glidePhase += dt; const glide = Math.sin(this.glidePhase * 1.2);
+      wave += glide*1.2; if (glide > 0.95 && Math.random() < 0.02) { this.y += (this.direction>0?-1:1) * rand(8,18); }
+    }
+    if (this.profile.hop && Math.random()<0.02){ this.y = this.altitude + rand(-6,6); }
+    this.y = this.altitude + wave * this.arcAmp;
+    if (Math.abs(wave)>0.92 && Math.random() < 0.01 * intensity) playBirdProfileCall(this.profile);
+    if (this.x < -100 || this.x > canvas.width + 100) this.dead = true;
+  }
+  draw(ctx){
+    const scale=settings.sizeScales.bird, dark=settings.visuals.birdDark;
+    const s=this.size*scale, pal=this.profile.palette;
+    const bodyFill = dark ? (pal.dark||"#1d4ed8") : (pal.light||"#38bdf8");
+    const wingFill  = pal.wing || bodyFill;
+    const beak = pal.beak || (dark? "#111827":"#e5e7eb");
+    const eye = pal.eye || (dark? "#e5e7eb" : "#0f172a");
+    const stroke = dark ? getComputedStyle(document.documentElement).getPropertyValue('--stroke-light') : getComputedStyle(document.documentElement).getPropertyValue('--stroke-dark');
+
+    ctx.save(); ctx.translate(this.x,this.y); ctx.scale(this.direction,1);
+
+    // Tail (distinct per species)
+    ctx.fillStyle = bodyFill; ctx.strokeStyle = stroke; ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    if (this.profile.tail==="forked"){ ctx.moveTo(-s*0.2, s*0.1); ctx.lineTo(-s*0.9, s*0.35); ctx.lineTo(-s*0.7, s*0.05); ctx.closePath(); }
+    else if (this.profile.tail==="fan"){ ctx.moveTo(-s*0.2, s*0.1); ctx.lineTo(-s*0.9, s*0.4); ctx.lineTo(-s*0.9, -s*0.2); ctx.closePath(); }
+    else if (this.profile.tail==="wedge"){ ctx.moveTo(-s*0.25, s*0.1); ctx.lineTo(-s*1.0, s*0.1); ctx.lineTo(-s*0.7, -s*0.05); ctx.closePath(); }
+    else if (this.profile.tail==="square"){ ctx.rect(-s*1.0, -s*0.05, s*0.75, s*0.22); }
+    else { ctx.rect(-s*0.9, -s*0.03, s*0.6, s*0.18); }
+    ctx.fill(); ctx.stroke();
+
+    // Body (egg-ish but slimmer)
+    ctx.fillStyle = bodyFill; ctx.beginPath();
+    ctx.ellipse(0,0,s*0.95,s*0.55,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+
+    // Prominent wings: draw as separate shapes with rotation/flap
+    const flap = Math.sin(this.t * this.flapHz);
+    const wingAngle = flap * (this.profile.wingShape==="fingered" ? 0.7 : this.profile.wingShape==="pointed" ? 0.9 : 0.6);
+    const wingSpan = (this.profile.wingShape==="fingered" ? 1.8 : this.profile.wingShape==="pointed" ? 1.5 : this.profile.wingShape==="rounded" ? 1.3 : this.profile.wingShape==="broad" ? 1.6 : 1.1) * s;
+    const wingDepth = (this.profile.wingShape==="tiny"? 0.6 : 0.9) * s;
+
+    // Left wing
+    ctx.save();
+    ctx.translate(-s*0.1, 0);
+    ctx.rotate(-wingAngle);
+    ctx.fillStyle = wingFill; ctx.strokeStyle = stroke;
+    ctx.beginPath();
+    if (this.profile.wingShape==="fingered"){
+      // primary "fingers"
+      ctx.moveTo(-s*0.2,0);
+      ctx.lineTo(-wingSpan, -wingDepth*0.3);
+      ctx.lineTo(-wingSpan*0.75, -wingDepth*0.6);
+      ctx.lineTo(-wingSpan*0.5, -wingDepth*0.2);
+      ctx.closePath();
+    } else if (this.profile.wingShape==="pointed"){
+      ctx.moveTo(-s*0.1,0); ctx.lineTo(-wingSpan, -wingDepth*0.65); ctx.lineTo(-wingSpan*0.45, -wingDepth*0.05); ctx.closePath();
+    } else if (this.profile.wingShape==="rounded"){
+      ctx.moveTo(-s*0.1,0); ctx.quadraticCurveTo(-wingSpan*0.9,-wingDepth*0.5,-wingSpan*0.5,-wingDepth*0.05); ctx.quadraticCurveTo(-wingSpan*0.7,wingDepth*0.1,-s*0.1,0);
+    } else if (this.profile.wingShape==="broad"){
+      ctx.moveTo(-s*0.1,0); ctx.quadraticCurveTo(-wingSpan*0.95,-wingDepth*0.6,-wingSpan*0.55,-wingDepth*0.05); ctx.lineTo(-s*0.1,0);
+    } else { // stubby/tiny
+      ctx.moveTo(-s*0.1,0); ctx.lineTo(-wingSpan*0.7, -wingDepth*0.35); ctx.lineTo(-wingSpan*0.35, -wingDepth*0.05); ctx.closePath();
+    }
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+
+    // Right wing (mirror, slightly phase shifted for depth illusion)
+    ctx.save();
+    ctx.translate(-s*0.05, s*0.06);
+    ctx.rotate(wingAngle*0.85);
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = wingFill; ctx.strokeStyle = stroke;
+    ctx.beginPath();
+    if (this.profile.wingShape==="fingered"){
+      ctx.moveTo(-s*0.1,0);
+      ctx.lineTo(-wingSpan*0.9, wingDepth*0.25);
+      ctx.lineTo(-wingSpan*0.6, wingDepth*0.48);
+      ctx.lineTo(-wingSpan*0.4, wingDepth*0.15);
+      ctx.closePath();
+    } else if (this.profile.wingShape==="pointed"){
+      ctx.moveTo(-s*0.05,0); ctx.lineTo(-wingSpan*0.85, wingDepth*0.55); ctx.lineTo(-wingSpan*0.35, wingDepth*0.05); ctx.closePath();
+    } else if (this.profile.wingShape==="rounded"){
+      ctx.moveTo(-s*0.05,0); ctx.quadraticCurveTo(-wingSpan*0.7,wingDepth*0.5,-wingSpan*0.45,wingDepth*0.05); ctx.quadraticCurveTo(-wingSpan*0.55,-wingDepth*0.1,-s*0.05,0);
+    } else if (this.profile.wingShape==="broad"){
+      ctx.moveTo(-s*0.05,0); ctx.quadraticCurveTo(-wingSpan*0.8,wingDepth*0.55,-wingSpan*0.5,wingDepth*0.05); ctx.lineTo(-s*0.05,0);
+    } else {
+      ctx.moveTo(-s*0.05,0); ctx.lineTo(-wingSpan*0.55, wingDepth*0.3); ctx.lineTo(-wingSpan*0.25, wingDepth*0.05); ctx.closePath();
+    }
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+
+    // Beak
+    ctx.fillStyle = beak; ctx.beginPath(); ctx.moveTo(s*0.8,-s*0.1); ctx.lineTo(s*1.35,0); ctx.lineTo(s*0.8,s*0.1); ctx.fill();
+
+    // Eye with outline
+    ctx.fillStyle = eye; ctx.strokeStyle = stroke;
+    ctx.beginPath(); ctx.arc(s*0.2, -s*0.2, s*0.13, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+
+    ctx.restore();
+  }
+}
+
+function dist(a,b){ const dx=a.x-b.x, dy=a.y-b.y; return Math.hypot(dx,dy); }
+
+class GhostCat extends Entity {
+  constructor(){
+    super("cat");
+    const w=canvas.width, h=canvas.height;
+    // spawn avoiding overlap with existing cats
+    let tries=0, placed=false, px=0, py=0;
+    const minDist = 120 * settings.sizeScales.cat;
+    while(tries<20 && !placed){
+      px = Math.random()<0.5 ? rand(80,w*0.4):rand(w*0.6,w-80);
+      py = rand(h*0.25, h*0.6);
+      placed = entities.filter(e=>e.type==="cat").every(c => dist({x:px,y:py}, c) > minDist);
+      tries++;
+    }
+    if (!placed){ this.dead = true; return; }
+
+    this.x = px; this.y = py;
+    this.alpha = 0; this.maxLife=rand(8,18); this.life=0; this.blinkTimer = rand(0.8,2.4);
+    if (Math.random()<0.5) playCatMeow();
+    if (settings.purrEnabled && Math.random()<0.7) playPurrSegment();
+  }
+  update(dt){
+    if (this.dead) return;
+    this.life += dt;
+    const fadeIn = Math.min(1, this.life/1.0);
+    const fadeOut = Math.max(0, 1 - (this.life - (this.maxLife-2))/2);
+    this.alpha = Math.max(0, Math.min(fadeIn, fadeOut));
+    if (this.life>this.maxLife || this.alpha<=0) this.dead=true;
+    this.blinkTimer -= dt; if (this.blinkTimer<=0){ this.blinkTimer = rand(1.0,2.0); }
+    if (settings.purrEnabled && Math.random()<dt*0.4){ playPurrSegment(); }
+  }
+  draw(ctx){
+    if (this.alpha<=0 || this.dead) return;
+    const scale=settings.sizeScales.cat, dark=settings.visuals.catDark, base=40*scale;
+    ctx.save(); ctx.translate(this.x,this.y); ctx.globalAlpha = this.alpha*0.97; ctx.lineWidth=1.8;
+    const strokeColor = dark ? "#111827" : "rgba(248,250,252,0.96)";
+    const irisColor = dark ? "#9dd6ff" : "#0f172a";
+    const pupilColor = dark ? "#0b1324" : "#f8fafc";
+    ctx.strokeStyle = strokeColor;
+
+    const w=base, h=base*0.78;
+    // Face outline + ears
+    ctx.beginPath();
+    ctx.moveTo(-w*0.5,-h*0.15); ctx.lineTo(-w*0.82,-h*0.9); ctx.lineTo(-w*0.25,-h*0.55);
+    ctx.lineTo(w*0.25,-h*0.55); ctx.lineTo(w*0.82,-h*0.9); ctx.lineTo(w*0.5,-h*0.15);
+    ctx.quadraticCurveTo(0,h*0.75,-w*0.5,-h*0.15); ctx.stroke();
+
+    // Eyes: almond lids + round iris + vertical pupil
+    const blink = this.blinkTimer<0.12;
+    const eyeRx = w*0.18, eyeRy = h*0.12;
+    const leftEye = {cx:-w*0.22, cy:-h*0.15}, rightEye = {cx:w*0.22, cy:-h*0.15};
+
+    function drawEye(pos){
+      if (blink){
+        ctx.beginPath(); ctx.moveTo(pos.cx-eyeRx*0.6, pos.cy); ctx.lineTo(pos.cx+eyeRx*0.6, pos.cy); ctx.stroke();
+        return;
+      }
+      // lid almond
+      ctx.beginPath();
+      ctx.moveTo(pos.cx-eyeRx, pos.cy);
+      ctx.quadraticCurveTo(pos.cx, pos.cy-eyeRy, pos.cx+eyeRx, pos.cy);
+      ctx.quadraticCurveTo(pos.cx, pos.cy+eyeRy, pos.cx-eyeRx, pos.cy);
+      ctx.stroke();
+
+      // iris
+      ctx.beginPath();
+      ctx.fillStyle = irisColor;
+      ctx.arc(pos.cx, pos.cy, Math.min(eyeRx, eyeRy)*0.8, 0, Math.PI*2);
+      ctx.fill();
+      ctx.strokeStyle = strokeColor;
+      ctx.stroke();
+
+      // vertical pupil
+      ctx.beginPath();
+      ctx.strokeStyle = pupilColor;
+      ctx.lineWidth = 1.4;
+      ctx.moveTo(pos.cx, pos.cy - eyeRy*0.7);
+      ctx.lineTo(pos.cx, pos.cy + eyeRy*0.7);
+      ctx.stroke();
+      ctx.lineWidth = 1.8;
+    }
+
+    drawEye(leftEye); drawEye(rightEye);
+
+    // Nose & mouth
+    ctx.strokeStyle = strokeColor;
+    ctx.beginPath(); ctx.moveTo(-w*0.06,0); ctx.lineTo(0,h*0.06); ctx.lineTo(w*0.06,0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,h*0.06); ctx.quadraticCurveTo(-w*0.06,h*0.13,-w*0.12,h*0.18);
+    ctx.moveTo(0,h*0.06); ctx.quadraticCurveTo(w*0.06,h*0.13,w*0.12,h*0.18); ctx.stroke();
+
+    // Whiskers
+    const wy=h*0.04;
+    ctx.beginPath();
+    ctx.moveTo(-w*0.06,wy); ctx.lineTo(-w*0.38,wy-h*0.05);
+    ctx.moveTo(-w*0.06,wy+h*0.03); ctx.lineTo(-w*0.38,wy+h*0.02);
+    ctx.moveTo(-w*0.06,wy+h*0.06); ctx.lineTo(-w*0.38,wy+h*0.09);
+    ctx.moveTo(w*0.06,wy); ctx.lineTo(w*0.38,wy-h*0.05);
+    ctx.moveTo(w*0.06,wy+h*0.03); ctx.lineTo(w*0.38,wy+h*0.02);
+    ctx.moveTo(w*0.06,wy+h*0.06); ctx.lineTo(w*0.38,wy+h*0.09); ctx.stroke();
+
+    ctx.restore();
+  }
+}
+
+// ---------- Simulation Loop ----------
+let entities = [], running = false, lastTime = null;
+function pickBirdProfile(){
+  const enabledList = BIRD_SPECIES.filter(s => settings.birdsEnabled[s.id]);
+  if (enabledList.length===0) return null;
+  const total = enabledList.reduce((a,s)=>a+s.weight,0);
+  let r = Math.random()*total;
+  for (const s of enabledList){ if ((r-=s.weight)<=0) return s; }
+  return enabledList[0];
+}
+function spawnEntity(dt){
+  const base = settings.behavior.globalSpawnBase;
+  if (settings.spawnRates.rodent>0 && Math.random()<dt*base*settings.spawnRates.rodent) entities.push(new Rodent());
+  if (settings.spawnRates.bird>0 && Math.random()<dt*base*settings.spawnRates.bird){
+    const profile = pickBirdProfile(); if (profile) entities.push(new Bird(profile));
+  }
+  const catCount = entities.filter(e=>e.type==="cat").length;
+  if (catCount<3 && settings.spawnRates.cat>0 && Math.random()<dt*base*settings.spawnRates.cat*0.5){
+    const c = new GhostCat(); if (!c.dead) entities.push(c);
+  }
+}
+function update(dt){ entities.forEach(e=>e.update(dt)); entities = entities.filter(e=>!e.dead); }
+function drawBackground(){
+  if (bgEnabled && bgImage && bgImage.complete && bgImage.naturalWidth){
+    const cw=canvas.width, ch=canvas.height, iw=bgImage.naturalWidth, ih=bgImage.naturalHeight;
+    const scale=Math.max(cw/iw, ch/ih); const dw=iw*scale, dh=ih*scale; const dx=(cw-dw)/2, dy=(ch-dh)/2;
+    ctx.drawImage(bgImage, dx, dy, dw, dh);
+  } else {
+    const grd=ctx.createLinearGradient(0,0,0,canvas.height); grd.addColorStop(0,"#020817"); grd.addColorStop(1,"#020617");
+    ctx.fillStyle=grd; ctx.fillRect(0,0,canvas.width,canvas.height);
+  }
+}
+function draw(){
+  drawBackground();
+  ctx.save(); ctx.strokeStyle="rgba(15,23,42,0.3)"; ctx.lineWidth=1;
+  const gy=canvas.height*0.93; ctx.beginPath(); ctx.moveTo(0,gy); ctx.lineTo(canvas.width,gy); ctx.stroke(); ctx.restore();
+  entities.forEach(e=>e.draw(ctx));
+}
+function loop(ts){
+  if (!running){ lastTime=null; return; }
+  if (!lastTime) lastTime=ts;
+  let dt=(ts-lastTime)/1000; if (dt>0.05) dt=0.05; lastTime=ts;
+  spawnEntity(dt); update(dt); draw();
+  requestAnimationFrame(loop);
+}
+
+// ---------- Fullscreen & UI ----------
+const exitFullscreenBtn = document.getElementById("exitFullscreenBtn");
+function enterFullscreen(){
+  document.body.classList.add("fullscreen-mode");
+  const container=document.getElementById("canvas-container");
+  if (container.requestFullscreen) container.requestFullscreen().catch(()=>{});
+  resizeCanvas(); draw(); setStatus("Fullscreen · tap ⟲ UI to exit");
+}
+function exitFullscreen(){
+  document.body.classList.remove("fullscreen-mode");
+  if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(()=>{});
+  resizeCanvas(); draw(); setStatus("Exited fullscreen");
+}
+exitFullscreenBtn.addEventListener("click", (e)=>{ e.stopPropagation(); exitFullscreen(); });
+document.addEventListener("fullscreenchange", ()=>{
+  if (!document.fullscreenElement){ document.body.classList.remove("fullscreen-mode"); resizeCanvas(); draw(); }
+});
+
+// ---------- UI Bindings ----------
+const rodentSpawn = document.getElementById("rodentSpawn");
+const birdSpawn = document.getElementById("birdSpawn");
+const catSpawn = document.getElementById("catSpawn");
+const rodentSize = document.getElementById("rodentSize");
+const birdSize = document.getElementById("birdSize");
+const catSize = document.getElementById("catSize");
+const rodentSpawnLabel = document.getElementById("rodentSpawnLabel");
+const birdSpawnLabel = document.getElementById("birdSpawnLabel");
+const catSpawnLabel = document.getElementById("catSpawnLabel");
+const rodentSizeLabel = document.getElementById("rodentSizeLabel");
+const birdSizeLabel = document.getElementById("birdSizeLabel");
+const catSizeLabel = document.getElementById("catSizeLabel");
+const rodentSound = document.getElementById("rodentSound");
+const birdSound = document.getElementById("birdSound");
+const catSound = document.getElementById("catSound");
+const purrEnabledToggle = document.getElementById("purrEnabled");
+const rodentDark = document.getElementById("rodentDark");
+const birdDark = document.getElementById("birdDark");
+const catDark = document.getElementById("catDark");
+const intensity = document.getElementById("intensity");
+const chaos = document.getElementById("chaos");
+const volume = document.getElementById("volume");
+const intensityLabel = document.getElementById("intensityLabel");
+const chaosLabel = document.getElementById("chaosLabel");
+const volumeLabel = document.getElementById("volumeLabel");
+const bgUrlInput = document.getElementById("bgUrlInput");
+const applyBgBtn = document.getElementById("applyBgBtn");
+const clearBgBtn = document.getElementById("clearBgBtn");
+
+function renderBirdTypeChips(){
+  const container = document.getElementById("birdTypeChips"); container.innerHTML = "";
+  BIRD_SPECIES.forEach(spec => {
+    const btn = document.createElement("button");
+    btn.textContent = spec.label;
+    btn.className = "toggle-chip" + (settings.birdsEnabled[spec.id] ? " on" : "");
+    btn.addEventListener("click", ()=>{
+      settings.birdsEnabled[spec.id] = !settings.birdsEnabled[spec.id];
+      btn.className = "toggle-chip" + (settings.birdsEnabled[spec.id] ? " on" : "");
+    });
+    container.appendChild(btn);
+  });
+}
+
+function syncUIFromSettings(){
+  rodentSpawn.value = settings.spawnRates.rodent; birdSpawn.value=settings.spawnRates.bird; catSpawn.value=settings.spawnRates.cat;
+  rodentSize.value = settings.sizeScales.rodent; birdSize.value=settings.sizeScales.bird; catSize.value=settings.sizeScales.cat;
+  rodentSpawnLabel.textContent=settings.spawnRates.rodent.toFixed(2); birdSpawnLabel.textContent=settings.spawnRates.bird.toFixed(2); catSpawnLabel.textContent=settings.spawnRates.cat.toFixed(2);
+  rodentSizeLabel.textContent=settings.sizeScales.rodent.toFixed(2); birdSizeLabel.textContent=settings.sizeScales.bird.toFixed(2); catSizeLabel.textContent=settings.sizeScales.cat.toFixed(2);
+  rodentSound.checked=settings.soundEnabled.rodent; birdSound.checked=settings.soundEnabled.bird; catSound.checked=settings.soundEnabled.cat;
+  purrEnabledToggle.checked=settings.purrEnabled;
+  rodentDark.checked=settings.visuals.rodentDark; birdDark.checked=settings.visuals.birdDark; catDark.checked=settings.visuals.catDark;
+  intensity.value=settings.behavior.intensity; chaos.value=settings.behavior.chaos; volume.value=settings.sound.volume;
+  intensityLabel.textContent=settings.behavior.intensity.toFixed(2); chaosLabel.textContent=settings.behavior.chaos.toFixed(2); volumeLabel.textContent=settings.sound.volume.toFixed(2);
+  renderBirdTypeChips();
+}
+
+function bindUI(){
+  document.getElementById("startBtn").addEventListener("click", ()=>{ getAudioCtx(); if(!running){ running=true; setStatus("Running · Space to pause"); requestAnimationFrame(loop);} });
+  document.getElementById("stopBtn").addEventListener("click", ()=>{ running=false; setStatus("Paused · Space or Start to resume"); draw(); });
+  document.getElementById("resetBtn").addEventListener("click", ()=>{ entities=[]; running=false; lastTime=null; setStatus("Reset · background preserved"); draw(); });
+  document.getElementById("fullscreenBtn").addEventListener("click", ()=>{ enterFullscreen(); });
+
+  applyBgBtn.addEventListener("click", ()=>{ const url=(bgUrlInput.value||"").trim() || defaultBgUrl; setBackground(url); });
+  clearBgBtn.addEventListener("click", ()=>{ bgEnabled=false; bgImage=null; setStatus("Background cleared"); draw(); });
+
+  rodentSpawn.addEventListener("input", ()=>{ settings.spawnRates.rodent=parseFloat(rodentSpawn.value); rodentSpawnLabel.textContent=rodentSpawn.value; });
+  birdSpawn.addEventListener("input", ()=>{ settings.spawnRates.bird=parseFloat(birdSpawn.value); birdSpawnLabel.textContent=birdSpawn.value; });
+  catSpawn.addEventListener("input", ()=>{ settings.spawnRates.cat=parseFloat(catSpawn.value); catSpawnLabel.textContent=catSpawn.value; });
+  rodentSize.addEventListener("input", ()=>{ settings.sizeScales.rodent=parseFloat(rodentSize.value); rodentSizeLabel.textContent=rodentSize.value; });
+  birdSize.addEventListener("input", ()=>{ settings.sizeScales.bird=parseFloat(birdSize.value); birdSizeLabel.textContent=birdSize.value; });
+  catSize.addEventListener("input", ()=>{ settings.sizeScales.cat=parseFloat(catSize.value); catSizeLabel.textContent=catSize.value; });
+
+  rodentSound.addEventListener("change", ()=>{ settings.soundEnabled.rodent=rodentSound.checked; });
+  birdSound.addEventListener("change", ()=>{ settings.soundEnabled.bird=birdSound.checked; });
+  catSound.addEventListener("change", ()=>{ settings.soundEnabled.cat=catSound.checked; });
+  purrEnabledToggle.addEventListener("change", ()=>{ settings.purrEnabled=purrEnabledToggle.checked; });
+
+  rodentDark.addEventListener("change", ()=>{ settings.visuals.rodentDark=rodentDark.checked; });
+  birdDark.addEventListener("change", ()=>{ settings.visuals.birdDark=birdDark.checked; });
+  catDark.addEventListener("change", ()=>{ settings.visuals.catDark=catDark.checked; });
+
+  intensity.addEventListener("input", ()=>{ settings.behavior.intensity=parseFloat(intensity.value); intensityLabel.textContent=intensity.value; });
+  chaos.addEventListener("input", ()=>{ settings.behavior.chaos=parseFloat(chaos.value); chaosLabel.textContent=chaos.value; });
+  volume.addEventListener("input", ()=>{ settings.sound.volume=parseFloat(volume.value); volumeLabel.textContent=volume.value; });
+
+  const fileInput = document.getElementById("fileInput");
+  document.getElementById("saveBtn").addEventListener("click", ()=>{
+    const dataStr = JSON.stringify(settings, null, 2);
+    const blob = new Blob([dataStr], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "hazels_bird_window_settings.json"; document.body.appendChild(a); a.click();
+    document.body.removeChild(a); URL.revokeObjectURL(url); setStatus("Settings saved as JSON");
+  });
+  document.getElementById("loadBtn").addEventListener("click", ()=>{ fileInput.value=""; fileInput.click(); });
+  fileInput.addEventListener("change", (e)=>{
+    const file=e.target.files[0]; if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      try{
+        const loaded = JSON.parse(reader.result);
+        if (loaded.behavior) Object.assign(settings.behavior, loaded.behavior);
+        if (loaded.sound) Object.assign(settings.sound, loaded.sound);
+        if (loaded.spawnRates) Object.assign(settings.spawnRates, loaded.spawnRates);
+        if (loaded.sizeScales) Object.assign(settings.sizeScales, loaded.sizeScales);
+        if (loaded.soundEnabled) Object.assign(settings.soundEnabled, loaded.soundEnabled);
+        if (loaded.visuals) Object.assign(settings.visuals, loaded.visuals);
+        if (loaded.soundProfiles) Object.assign(settings.soundProfiles, loaded.soundProfiles);
+        if (typeof loaded.purrEnabled === "boolean") settings.purrEnabled = loaded.purrEnabled;
+        if (loaded.birdsEnabled) settings.birdsEnabled = loaded.birdsEnabled;
+        syncUIFromSettings(); setStatus("Settings loaded from JSON"); draw();
+      } catch(err){ console.error(err); setStatus("Error: invalid settings file"); }
+    };
+    reader.readAsText(file);
+  });
+
+  document.addEventListener("keydown", (e)=>{
+    if (e.code==="Space"){ e.preventDefault(); getAudioCtx();
+      if(!running){ running=true; setStatus("Running · Space to pause"); requestAnimationFrame(loop); }
+      else { running=false; setStatus("Paused · Space or Start to resume"); draw(); }
+    } else if (e.key==="e" || e.key==="E"){ setStatus("Engagement marked"); }
+  });
+}
+
+bindUI(); syncUIFromSettings(); draw();
+</script>
+</body>
+</html>
